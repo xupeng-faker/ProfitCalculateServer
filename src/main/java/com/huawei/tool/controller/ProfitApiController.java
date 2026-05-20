@@ -1,8 +1,10 @@
 package com.huawei.tool.controller;
 
+import com.huawei.tool.service.AuthService;
 import com.huawei.tool.service.CostExcelImportService;
 import com.huawei.tool.service.CostExcelImportService.CostImportResult;
 import com.huawei.tool.service.ProductCostManageService;
+import com.huawei.tool.dao.model.AdminUserRow;
 import com.huawei.tool.dao.model.TaskRow;
 import com.huawei.tool.service.OrderDetailManageService;
 import com.huawei.tool.service.SummaryReportManageService;
@@ -26,8 +28,10 @@ import org.springframework.web.multipart.MultipartFile;
 import com.huawei.tool.dao.model.CostRow;
 import com.huawei.tool.dao.model.OrderDetailPageItem;
 
+import javax.servlet.http.HttpServletRequest;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,22 +44,60 @@ public class ProfitApiController {
     private final SummaryReportManageService summaryReportManageService;
     private final CostExcelImportService costExcelImportService;
     private final ProductCostManageService productCostManageService;
+    private final AuthService authService;
 
     public ProfitApiController(
             TaskManageService taskManageService,
             OrderDetailManageService orderDetailManageService,
             SummaryReportManageService summaryReportManageService,
             CostExcelImportService costExcelImportService,
-            ProductCostManageService productCostManageService) {
+            ProductCostManageService productCostManageService,
+            AuthService authService) {
         this.taskManageService = taskManageService;
         this.orderDetailManageService = orderDetailManageService;
         this.summaryReportManageService = summaryReportManageService;
         this.costExcelImportService = costExcelImportService;
         this.productCostManageService = productCostManageService;
+        this.authService = authService;
+    }
+
+    // ---- 鉴权相关接口 ----
+
+    @GetMapping("/auth/me")
+    public Map<String, Object> authMe(HttpServletRequest request) {
+        String userId = authService.currentUserId(request);
+        boolean admin = authService.isAdmin(userId);
+        Map<String, Object> result = new HashMap<>();
+        result.put("userId", userId);
+        result.put("admin", admin);
+        return result;
+    }
+
+    @GetMapping("/admin/users")
+    public List<AdminUserRow> listAdminUsers(HttpServletRequest request) {
+        authService.ensureAdmin(request);
+        return authService.listAdmins();
+    }
+
+    @PostMapping("/admin/users")
+    public void addAdminUser(@RequestBody Map<String, String> body, HttpServletRequest request) {
+        authService.ensureAdmin(request);
+        String userId = body.get("userId");
+        if (userId == null || userId.trim().isEmpty()) {
+            throw new IllegalArgumentException("userId 不能为空");
+        }
+        authService.addAdmin(userId.trim());
+    }
+
+    @DeleteMapping("/admin/users/{userId}")
+    public void removeAdminUser(@PathVariable String userId, HttpServletRequest request) {
+        authService.ensureAdmin(request);
+        authService.removeAdmin(userId);
     }
 
     @PostMapping("/tasks/upload")
-    public Map<String, Object> uploadTask(@RequestParam("file") MultipartFile file) throws Exception {
+    public Map<String, Object> uploadTask(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws Exception {
+        authService.ensureAdmin(request);
         return taskManageService.uploadOrderExcel(file);
     }
 
@@ -75,7 +117,8 @@ public class ProfitApiController {
     }
 
     @DeleteMapping("/tasks/{taskId}")
-    public void deleteTask(@PathVariable String taskId) {
+    public void deleteTask(@PathVariable String taskId, HttpServletRequest request) {
+        authService.ensureAdmin(request);
         taskManageService.deleteTask(taskId);
     }
 
@@ -101,14 +144,18 @@ public class ProfitApiController {
     public void updateDetail(
             @PathVariable String taskId,
             @PathVariable String detailId,
-            @RequestBody OrderDetailPageItem body) {
+            @RequestBody OrderDetailPageItem body,
+            HttpServletRequest request) {
+        authService.ensureAdmin(request);
         orderDetailManageService.updateDetail(taskId, detailId, body);
     }
 
     @GetMapping("/summary")
     public Map<String, Object> summaryPageAll(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request) {
+        authService.ensureAdmin(request);
         return summaryReportManageService.pageSummaryAll(page, size);
     }
 
@@ -116,12 +163,15 @@ public class ProfitApiController {
     public Map<String, Object> summaryPage(
             @PathVariable String taskId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request) {
+        authService.ensureAdmin(request);
         return summaryReportManageService.pageSummary(taskId, page, size);
     }
 
     @GetMapping("/tasks/{taskId}/summary/export")
-    public ResponseEntity<Resource> exportSummary(@PathVariable String taskId) throws Exception {
+    public ResponseEntity<Resource> exportSummary(@PathVariable String taskId, HttpServletRequest request) throws Exception {
+        authService.ensureAdmin(request);
         Path xlsx = summaryReportManageService.exportSummaryFile(taskId);
         Resource resource = new FileSystemResource(xlsx.toFile());
         return ResponseEntity.ok()
@@ -133,17 +183,21 @@ public class ProfitApiController {
     @GetMapping("/product-costs")
     public Map<String, Object> listProductCosts(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request) {
+        authService.ensureAdmin(request);
         return productCostManageService.pageProductCosts(page, size);
     }
 
     @PutMapping("/product-costs")
-    public void updateProductCost(@RequestBody CostRow body) {
+    public void updateProductCost(@RequestBody CostRow body, HttpServletRequest request) {
+        authService.ensureAdmin(request);
         productCostManageService.saveCost(body);
     }
 
     @PostMapping("/product-costs/upload")
-    public CostImportResult uploadCosts(@RequestParam("file") MultipartFile file) throws Exception {
+    public CostImportResult uploadCosts(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws Exception {
+        authService.ensureAdmin(request);
         if (file.isEmpty()) {
             throw new IllegalArgumentException("文件为空");
         }

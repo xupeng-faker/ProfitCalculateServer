@@ -2,6 +2,8 @@
 -- DBeaver: use "Execute SQL Script" (Alt+X / Execute SQL Script), NOT "Execute SQL Statement" (Ctrl+Enter).
 -- MySQL CLI: mysql -u USER -p DATABASE < schema.sql
 -- If your client still fails, run files under sql/install/ in numeric order (one CREATE per file).
+-- Tables: t_product_cost_price, t_profit_calculation_task, t_order_info,
+--         t_order_product_detail_data, t_summary_report, t_profit_admin_user
 
 CREATE TABLE IF NOT EXISTS t_product_cost_price (
     device_id VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -102,4 +104,11 @@ CREATE TABLE IF NOT EXISTS t_summary_report (
     software_price_increase_rate DECIMAL(7,4),
     PRIMARY KEY (task_id, order_id),
     CONSTRAINT fk_summary_task FOREIGN KEY (task_id) REFERENCES t_profit_calculation_task(task_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS t_profit_admin_user (
+    id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     VARCHAR(128) NOT NULL,
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS t_profit_admin_user (
+    id        BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id   VARCHAR(128) NOT NULL,
+    create_time DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
