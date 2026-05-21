@@ -9,10 +9,10 @@
         router
         style="border: none; flex: 1"
       >
-        <el-menu-item index="/tasks">任务管理</el-menu-item>
+        <el-menu-item index="/profit-web/tasks">任务管理</el-menu-item>
+        <el-menu-item index="/profit-web/summary">评测结果</el-menu-item>
         <template v-if="session.admin">
-          <el-menu-item index="/summary">评测结果</el-menu-item>
-          <el-menu-item index="/costs">成本录入</el-menu-item>
+          <el-menu-item index="/profit-web/costs">成本录入</el-menu-item>
         </template>
       </el-menu>
 

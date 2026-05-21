@@ -8,17 +8,11 @@ import { loadSession } from '../auth/session'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/tasks' },
-    { path: '/tasks', name: 'tasks', component: TaskManageView },
-    {
-      path: '/tasks/:taskId/preview',
-      name: 'preview',
-      component: PreviewView,
-      props: true,
-      meta: { requiresAdmin: true },
-    },
-    { path: '/summary', name: 'summary', component: SummaryView, meta: { requiresAdmin: true } },
-    { path: '/costs', name: 'costs', component: CostView, meta: { requiresAdmin: true } },
+    { path: '/profit-web', redirect: '/profit-web/tasks' },
+    { path: '/profit-web/tasks', name: 'tasks', component: TaskManageView },
+    { path: '/profit-web/tasks/:taskId/preview', name: 'preview', component: PreviewView, props: true, },
+    { path: '/profit-web/summary', name: 'summary', component: SummaryView, },
+    { path: '/profit-web/costs', name: 'costs', component: CostView, meta: { requiresAdmin: true }, },
   ],
 })
 

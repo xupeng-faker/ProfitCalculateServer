@@ -97,7 +97,6 @@ public class ProfitApiController {
 
     @PostMapping("/tasks/upload")
     public Map<String, Object> uploadTask(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws Exception {
-        authService.ensureAdmin(request);
         return taskManageService.uploadOrderExcel(file);
     }
 
@@ -118,7 +117,6 @@ public class ProfitApiController {
 
     @DeleteMapping("/tasks/{taskId}")
     public void deleteTask(@PathVariable String taskId, HttpServletRequest request) {
-        authService.ensureAdmin(request);
         taskManageService.deleteTask(taskId);
     }
 
@@ -146,7 +144,6 @@ public class ProfitApiController {
             @PathVariable String detailId,
             @RequestBody OrderDetailPageItem body,
             HttpServletRequest request) {
-        authService.ensureAdmin(request);
         orderDetailManageService.updateDetail(taskId, detailId, body);
     }
 
@@ -155,7 +152,6 @@ public class ProfitApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             HttpServletRequest request) {
-        authService.ensureAdmin(request);
         return summaryReportManageService.pageSummaryAll(page, size);
     }
 
@@ -165,13 +161,11 @@ public class ProfitApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             HttpServletRequest request) {
-        authService.ensureAdmin(request);
         return summaryReportManageService.pageSummary(taskId, page, size);
     }
 
     @GetMapping("/tasks/{taskId}/summary/export")
     public ResponseEntity<Resource> exportSummary(@PathVariable String taskId, HttpServletRequest request) throws Exception {
-        authService.ensureAdmin(request);
         Path xlsx = summaryReportManageService.exportSummaryFile(taskId);
         Resource resource = new FileSystemResource(xlsx.toFile());
         return ResponseEntity.ok()
@@ -185,19 +179,16 @@ public class ProfitApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             HttpServletRequest request) {
-        authService.ensureAdmin(request);
         return productCostManageService.pageProductCosts(page, size);
     }
 
     @PutMapping("/product-costs")
     public void updateProductCost(@RequestBody CostRow body, HttpServletRequest request) {
-        authService.ensureAdmin(request);
         productCostManageService.saveCost(body);
     }
 
     @PostMapping("/product-costs/upload")
     public CostImportResult uploadCosts(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws Exception {
-        authService.ensureAdmin(request);
         if (file.isEmpty()) {
             throw new IllegalArgumentException("文件为空");
         }
