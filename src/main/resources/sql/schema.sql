@@ -106,6 +106,11 @@ CREATE TABLE IF NOT EXISTS t_summary_report (
     CONSTRAINT fk_summary_task FOREIGN KEY (task_id) REFERENCES t_profit_calculation_task(task_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS t_profit_config (
+    config_key   VARCHAR(64)  NOT NULL PRIMARY KEY,
+    config_value VARCHAR(255) NOT NULL DEFAULT '0'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS t_profit_admin_user (
     id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id     VARCHAR(128) NOT NULL,

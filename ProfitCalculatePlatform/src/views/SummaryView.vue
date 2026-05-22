@@ -16,7 +16,40 @@
         <el-button type="primary" :disabled="!taskId" @click="exportXlsx">导出</el-button>
         <el-button @click="exportAllXlsx">导出全部</el-button>
       </el-button-group>
+      <el-button v-if="session.admin" @click="openThresholdDialog">阈值配置</el-button>
     </div>
+
+  <!-- 阈值配置弹窗（仅管理员可见） -->
+  <el-dialog v-model="thresholdDialogVisible" title="制毛阈值配置" width="420px" :close-on-click-modal="false">
+    <el-form label-width="160px" style="padding: 8px 0">
+      <el-form-item label="硬件PSP制毛阈值">
+        <el-input-number
+            v-model="editPspThreshold"
+            :precision="4"
+            :step="0.01"
+            :min="-1"
+            :max="1"
+            style="width: 180px"
+        />
+        <span style="margin-left: 8px; color: #909399; font-size: 12px">（小数，如 0.05 代表 5%）</span>
+      </el-form-item>
+      <el-form-item label="硬件标准口径制毛阈值">
+        <el-input-number
+            v-model="editStandardThreshold"
+            :precision="4"
+            :step="0.01"
+            :min="-1"
+            :max="1"
+            style="width: 180px"
+        />
+        <span style="margin-left: 8px; color: #909399; font-size: 12px">（小数，如 0.05 代表 5%）</span>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="thresholdDialogVisible = false">取消</el-button>
+      <el-button type="primary" :loading="savingThreshold" @click="saveThresholds">保存</el-button>
+    </template>
+  </el-dialog>
 
     <div class="summary-page__table-wrap">
       <el-tabs v-model="activeTab" @tab-change="onTabChange" class="summary-page__tabs">
@@ -37,9 +70,29 @@
             empty-text="暂无评测数据"
         >
           <template v-for="c in summaryColumns" :key="c.prop">
+            <!-- 核算结果列：slot 渲染 通过/不通过 标签 -->
+            <el-table-column
+                v-if="c.isResult"
+                :prop="c.prop"
+                :label="c.label"
+                :width="c.width"
+                :min-width="c.minWidth"
+                :fixed="c.fixed"
+                align="center"
+            >
+              <template #default="{ row }">
+                <template v-if="getResultLabel(row, c) === '-'">-</template>
+                <el-tag
+                    v-else
+                    :type="getResultLabel(row, c) === '通过' ? 'success' : 'danger'"
+                    size="small"
+                    disable-transitions
+                >{{ getResultLabel(row, c) }}</el-tag>
+              </template>
+            </el-table-column>
             <!-- 百分比列：用 formatter -->
             <el-table-column
-                v-if="c.isPercent"
+                v-else-if="c.isPercent"
                 :prop="c.prop"
                 :label="c.label"
                 :width="c.width"
@@ -89,6 +142,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { CSSProperties } from 'vue'
 import client from '../api/client'
+import { session, loadSession } from '../auth/session'
 
 interface TaskRow {
   taskId: string
@@ -125,16 +179,20 @@ interface SummaryRowDisplay extends SummaryRowItem {
 }
 
 type SummaryColKey = keyof SummaryRowDisplay
+type ThresholdType = 'psp' | 'standard'
 
 interface SummaryColDef {
-  prop: SummaryColKey
+  prop: string
   label: string
   width?: number
   minWidth?: number
   fixed?: 'left'
   showOverflow?: boolean
-  isPercent?: boolean  // ★ 标记是否百分比列
-  isAmount?: boolean  // ★
+  isPercent?: boolean
+  isAmount?: boolean
+  isResult?: boolean
+  resultDataProp?: SummaryColKey
+  resultThresholdType?: ThresholdType
 }
 
 // ★ 列顺序：货币单位插在产品领域后，销毛（改名软件销毛）移到最后，涨幅/制毛均标记 isPercent
@@ -149,8 +207,10 @@ const baseSummaryColumns: SummaryColDef[] = [
   { prop: 'productDomain',            label: '产品领域',        width: 120 },
   { prop: 'currencyUnit',             label: '货币单位',        width: 100 },
   { prop: 'incomeMonth',              label: '收入确定时间',    width: 140 },
-  { prop: 'hwPspGrossProfit',         label: '硬件PSP制毛',     width: 120, isPercent: true },
-  { prop: 'hwStandardGrossProfit',    label: '硬件标准口径制毛', width: 150, isPercent: true },
+  { prop: 'hwPspGrossProfit',         label: '硬件PSP制毛',       width: 120, isPercent: true },
+  { prop: '_hwPspResult',             label: 'PSP核算结果',       width: 120, isResult: true, resultDataProp: 'hwPspGrossProfit',      resultThresholdType: 'psp' },
+  { prop: 'hwStandardGrossProfit',    label: '硬件标准口径制毛',  width: 150, isPercent: true },
+  { prop: '_hwStandardResult',        label: '标准口径核算结果',  width: 140, isResult: true, resultDataProp: 'hwStandardGrossProfit', resultThresholdType: 'standard' },
   { prop: 'beforeTotalPrice',      label: '提价前总价格', width: 120, isAmount: true },
   { prop: 'afterTotalPrice',       label: '提价后总价格', width: 120, isAmount: true },
   { prop: 'totalPriceIncrease',    label: '价格上涨',     width: 100, isAmount: true },
@@ -173,7 +233,7 @@ const summaryColumns = computed((): SummaryColDef[] => {
 })
 
 const summaryTablePixelWidth = computed(() =>
-    summaryColumns.value.reduce((acc, c) => acc + (c.width ?? c.minWidth ?? 0), 0),
+    summaryColumns.value.reduce((acc: number, c: SummaryColDef) => acc + (c.width ?? c.minWidth ?? 0), 0),
 )
 
 const summaryTableLayoutStyle = computed(() => ({
@@ -202,6 +262,58 @@ function amountFormatter(_row: SummaryRowDisplay, _col: unknown, cellValue: unkn
   return num.toLocaleString('en-US', )
 }
 
+// ---- 阈值 ----
+const pspThreshold      = ref(0)
+const standardThreshold = ref(0)
+
+// 弹窗编辑中间值（避免未保存的输入影响列渲染）
+const thresholdDialogVisible = ref(false)
+const editPspThreshold      = ref(0)
+const editStandardThreshold = ref(0)
+const savingThreshold       = ref(false)
+
+async function loadThresholds() {
+  try {
+    const { data } = await client.get<{ hwPspThreshold: number; hwStandardThreshold: number }>('/config/thresholds')
+    pspThreshold.value      = data.hwPspThreshold      ?? 0
+    standardThreshold.value = data.hwStandardThreshold ?? 0
+  } catch {
+    // 加载失败时保持默认值 0，不影响主体功能
+  }
+}
+
+function openThresholdDialog() {
+  editPspThreshold.value      = pspThreshold.value
+  editStandardThreshold.value = standardThreshold.value
+  thresholdDialogVisible.value = true
+}
+
+async function saveThresholds() {
+  savingThreshold.value = true
+  try {
+    await client.put('/config/thresholds', {
+      hwPspThreshold:      editPspThreshold.value,
+      hwStandardThreshold: editStandardThreshold.value,
+    })
+    pspThreshold.value      = editPspThreshold.value
+    standardThreshold.value = editStandardThreshold.value
+    thresholdDialogVisible.value = false
+    ElMessage.success('阈值保存成功')
+  } catch {
+    ElMessage.error('阈值保存失败')
+  } finally {
+    savingThreshold.value = false
+  }
+}
+
+function getResultLabel(row: SummaryRowDisplay, col: SummaryColDef): string {
+  const value = col.resultDataProp != null ? row[col.resultDataProp] : undefined
+  if (value === null || value === undefined) return '-'
+  const threshold = col.resultThresholdType === 'psp' ? pspThreshold.value : standardThreshold.value
+  return Number(value) >= threshold ? '通过' : '不通过'
+}
+
+// ---- 任务 / 分页 ----
 const tasks     = ref<TaskRow[]>([])
 const taskId    = ref('')
 const items     = ref<SummaryRowDisplay[]>([])
@@ -296,7 +408,8 @@ async function exportAllXlsx() {
 }
 
 onMounted(async () => {
-  await loadTasks()
+  await loadSession()
+  await Promise.all([loadTasks(), loadThresholds()])
   await load()
 })
 </script>

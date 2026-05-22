@@ -2,6 +2,7 @@ package com.huawei.tool.controller;
 
 import com.huawei.tool.service.AuthService;
 import com.huawei.tool.service.CostExcelImportService;
+import com.huawei.tool.service.ThresholdService;
 import com.huawei.tool.service.CostExcelImportService.CostImportResult;
 import com.huawei.tool.service.ProductCostManageService;
 import com.huawei.tool.dao.model.AdminUserRow;
@@ -45,6 +46,7 @@ public class ProfitApiController {
     private final CostExcelImportService costExcelImportService;
     private final ProductCostManageService productCostManageService;
     private final AuthService authService;
+    private final ThresholdService thresholdService;
 
     public ProfitApiController(
             TaskManageService taskManageService,
@@ -52,13 +54,15 @@ public class ProfitApiController {
             SummaryReportManageService summaryReportManageService,
             CostExcelImportService costExcelImportService,
             ProductCostManageService productCostManageService,
-            AuthService authService) {
+            AuthService authService,
+            ThresholdService thresholdService) {
         this.taskManageService = taskManageService;
         this.orderDetailManageService = orderDetailManageService;
         this.summaryReportManageService = summaryReportManageService;
         this.costExcelImportService = costExcelImportService;
         this.productCostManageService = productCostManageService;
         this.authService = authService;
+        this.thresholdService = thresholdService;
     }
 
     // ---- 鉴权相关接口 ----
@@ -71,6 +75,30 @@ public class ProfitApiController {
         result.put("userId", userId);
         result.put("admin", admin);
         return result;
+    }
+
+    // ---- 阈值配置接口 ----
+
+    @GetMapping("/config/thresholds")
+    public Map<String, Object> getThresholds() {
+        return thresholdService.getThresholds();
+    }
+
+    @PutMapping("/config/thresholds")
+    public void setThresholds(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        authService.ensureAdmin(request);
+        double psp      = toDouble(body.get("hwPspThreshold"));
+        double standard = toDouble(body.get("hwStandardThreshold"));
+        thresholdService.setThresholds(psp, standard);
+    }
+
+    private static double toDouble(Object value) {
+        if (value == null) return 0.0;
+        try {
+            return Double.parseDouble(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
     }
 
     @GetMapping("/admin/users")
