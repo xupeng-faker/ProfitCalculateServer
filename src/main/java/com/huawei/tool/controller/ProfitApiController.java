@@ -151,8 +151,19 @@ public class ProfitApiController {
     public Map<String, Object> summaryPageAll(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String areaFilter,  // ★
             HttpServletRequest request) {
-        return summaryReportManageService.pageSummaryAll(page, size);
+        return summaryReportManageService.pageSummaryAll(page, size, areaFilter);
+    }
+
+    @GetMapping("/summary/export")
+    public ResponseEntity<Resource> exportAllSummary(HttpServletRequest request) throws Exception {
+        Path xlsx = summaryReportManageService.exportAllSummaryFile();
+        Resource resource = new FileSystemResource(xlsx.toFile());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=summary-all.xlsx")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(resource);
     }
 
     @GetMapping("/tasks/{taskId}/summary")
@@ -160,8 +171,9 @@ public class ProfitApiController {
             @PathVariable String taskId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String areaFilter,  // ★
             HttpServletRequest request) {
-        return summaryReportManageService.pageSummary(taskId, page, size);
+        return summaryReportManageService.pageSummary(taskId, page, size, areaFilter);
     }
 
     @GetMapping("/tasks/{taskId}/summary/export")

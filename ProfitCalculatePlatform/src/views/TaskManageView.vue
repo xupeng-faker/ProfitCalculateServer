@@ -135,6 +135,7 @@ async function remove(taskId: string) {
   await load()
 }
 
+
 onMounted(() => {
   load()
   timer = window.setInterval(load, 3000)
@@ -179,6 +180,7 @@ onUnmounted(() => {
   font-weight: 600;
   color: #303133;
 }
+
 
 .task-card-grid {
   display: grid;

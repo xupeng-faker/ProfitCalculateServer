@@ -22,21 +22,45 @@
     </insert>
 
     <select id="findPage" resultType="com.huawei.tool.dao.model.SummaryRow">
-        SELECT * FROM t_summary_report WHERE task_id = #{taskId} ORDER BY order_id LIMIT #{limit} OFFSET #{offset}
+        SELECT * FROM t_summary_report
+        WHERE task_id = #{taskId}
+        <choose>
+            <when test="areaFilter == 'china'">AND area = '中国区'</when>
+            <when test="areaFilter == 'overseas'">AND area != '中国区'</when>
+        </choose>
+        ORDER BY order_id
+        LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="countByTask" resultType="long">
-        SELECT COUNT(*) FROM t_summary_report WHERE task_id = #{taskId}
+        SELECT COUNT(*) FROM t_summary_report
+        WHERE task_id = #{taskId}
+        <choose>
+            <when test="areaFilter == 'china'">AND area = '中国区'</when>
+            <when test="areaFilter == 'overseas'">AND area != '中国区'</when>
+        </choose>
     </select>
 
     <select id="countAll" resultType="long">
         SELECT COUNT(*) FROM t_summary_report
+        <where>
+            <choose>
+                <when test="areaFilter == 'china'">area = '中国区'</when>
+                <when test="areaFilter == 'overseas'">area != '中国区'</when>
+            </choose>
+        </where>
     </select>
 
     <select id="findPageAll" resultType="com.huawei.tool.dao.model.SummaryRow">
         SELECT s.*, t.task_name AS task_name
         FROM t_summary_report s
         LEFT JOIN t_profit_calculation_task t ON s.task_id = t.task_id
+        <where>
+            <choose>
+                <when test="areaFilter == 'china'">s.area = '中国区'</when>
+                <when test="areaFilter == 'overseas'">s.area != '中国区'</when>
+            </choose>
+        </where>
         ORDER BY s.task_id, s.order_id
         LIMIT #{limit} OFFSET #{offset}
     </select>
@@ -44,4 +68,13 @@
     <select id="findAllByTask" resultType="com.huawei.tool.dao.model.SummaryRow">
         SELECT * FROM t_summary_report WHERE task_id = #{taskId} ORDER BY order_id
     </select>
+
+    <select id="findAllSuccess" resultType="com.huawei.tool.dao.model.SummaryRow">
+        SELECT s.*, t.task_name AS task_name
+        FROM t_summary_report s
+        INNER JOIN t_profit_calculation_task t ON s.task_id = t.task_id
+        WHERE t.task_status = '成功'
+        ORDER BY s.task_id, s.order_id
+    </select>
+
 </mapper>

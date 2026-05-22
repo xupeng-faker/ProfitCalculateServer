@@ -13,13 +13,22 @@ public interface SummaryReportDao {
 
     void batchInsert(@Param("rows") List<SummaryRow> rows);
 
-    List<SummaryRow> findPage(@Param("taskId") String taskId, @Param("offset") int offset, @Param("limit") int limit);
+    List<SummaryRow> findPage(
+            @Param("taskId") String taskId,
+            @Param("offset") int offset,
+            @Param("limit") int limit,
+            @Param("areaFilter") String areaFilter);
 
-    long countByTask(@Param("taskId") String taskId);
+    long countByTask(@Param("taskId") String taskId, @Param("areaFilter") String areaFilter);
 
-    long countAll();
+    long countAll(@Param("areaFilter") String areaFilter);
 
-    List<SummaryRow> findPageAll(@Param("offset") int offset, @Param("limit") int limit);
+    List<SummaryRow> findPageAll(
+            @Param("offset") int offset,
+            @Param("limit") int limit,
+            @Param("areaFilter") String areaFilter);
 
     List<SummaryRow> findAllByTask(@Param("taskId") String taskId);
+
+    List<SummaryRow> findAllSuccess();
 }

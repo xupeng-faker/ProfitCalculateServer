@@ -28,15 +28,15 @@ public class SummaryReportManageService {
         this.summaryExportService = summaryExportService;
     }
 
-    public Map<String, Object> pageSummary(String taskId, int page, int size) {
+    public Map<String, Object> pageSummary(String taskId, int page, int size, String areaFilter) {
         TaskRow t = taskDao.find(taskId).orElseThrow(() -> new IllegalArgumentException("任务不存在"));
         if (!TaskStatus.SUCCESS.equals(t.getTaskStatus())) {
             throw new IllegalArgumentException("任务未完成汇算，无法查询汇总");
         }
         int safeSize = Math.min(Math.max(size, 1), 500);
-        long total = summaryReportDao.countByTask(taskId);
+        long total = summaryReportDao.countByTask(taskId, areaFilter);
         int offset = Math.max(page, 0) * safeSize;
-        List<SummaryRow> items = summaryReportDao.findPage(taskId, offset, safeSize);
+        List<SummaryRow> items = summaryReportDao.findPage(taskId, offset, safeSize, areaFilter);
         Map<String, Object> m = new HashMap<>();
         m.put("total", total);
         m.put("items", items);
@@ -44,11 +44,11 @@ public class SummaryReportManageService {
     }
 
     /** 分页返回库中全部汇算结果行（跨任务），含任务名称（便于前端展示） */
-    public Map<String, Object> pageSummaryAll(int page, int size) {
+    public Map<String, Object> pageSummaryAll(int page, int size, String areaFilter) {
         int safeSize = Math.min(Math.max(size, 1), 500);
-        long total = summaryReportDao.countAll();
+        long total = summaryReportDao.countAll(areaFilter);
         int offset = Math.max(page, 0) * safeSize;
-        List<SummaryRow> items = summaryReportDao.findPageAll(offset, safeSize);
+        List<SummaryRow> items = summaryReportDao.findPageAll(offset, safeSize, areaFilter);
         Map<String, Object> m = new HashMap<>();
         m.put("total", total);
         m.put("items", items);
@@ -61,5 +61,9 @@ public class SummaryReportManageService {
             throw new IllegalArgumentException("任务未完成汇算，无法导出");
         }
         return summaryExportService.exportTaskSummary(taskId);
+    }
+
+    public Path exportAllSummaryFile() throws Exception {
+        return summaryExportService.exportAllSummary();
     }
 }
