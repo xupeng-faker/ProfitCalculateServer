@@ -179,7 +179,6 @@ interface SummaryRowDisplay extends SummaryRowItem {
 }
 
 type SummaryColKey = keyof SummaryRowDisplay
-type ThresholdType = 'psp' | 'standard'
 
 interface SummaryColDef {
   prop: string
@@ -191,8 +190,6 @@ interface SummaryColDef {
   isPercent?: boolean
   isAmount?: boolean
   isResult?: boolean
-  resultDataProp?: SummaryColKey
-  resultThresholdType?: ThresholdType
 }
 
 // ★ 列顺序：货币单位插在产品领域后，销毛（改名软件销毛）移到最后，涨幅/制毛均标记 isPercent
@@ -208,9 +205,8 @@ const baseSummaryColumns: SummaryColDef[] = [
   { prop: 'currencyUnit',             label: '货币单位',        width: 100 },
   { prop: 'incomeMonth',              label: '收入确定时间',    width: 140 },
   { prop: 'hwPspGrossProfit',         label: '硬件PSP制毛',       width: 120, isPercent: true },
-  { prop: '_hwPspResult',             label: 'PSP核算结果',       width: 120, isResult: true, resultDataProp: 'hwPspGrossProfit',      resultThresholdType: 'psp' },
   { prop: 'hwStandardGrossProfit',    label: '硬件标准口径制毛',  width: 150, isPercent: true },
-  { prop: '_hwStandardResult',        label: '标准口径核算结果',  width: 140, isResult: true, resultDataProp: 'hwStandardGrossProfit', resultThresholdType: 'standard' },
+  { prop: '_result',                  label: '核算结果',          width: 100, isResult: true },
   { prop: 'beforeTotalPrice',      label: '提价前总价格', width: 120, isAmount: true },
   { prop: 'afterTotalPrice',       label: '提价后总价格', width: 120, isAmount: true },
   { prop: 'totalPriceIncrease',    label: '价格上涨',     width: 100, isAmount: true },
@@ -306,11 +302,11 @@ async function saveThresholds() {
   }
 }
 
-function getResultLabel(row: SummaryRowDisplay, col: SummaryColDef): string {
-  const value = col.resultDataProp != null ? row[col.resultDataProp] : undefined
-  if (value === null || value === undefined) return '-'
-  const threshold = col.resultThresholdType === 'psp' ? pspThreshold.value : standardThreshold.value
-  return Number(value) >= threshold ? '通过' : '不通过'
+function getResultLabel(row: SummaryRowDisplay, _col: SummaryColDef): string {
+  const psp      = row.hwPspGrossProfit
+  const standard = row.hwStandardGrossProfit
+  if (psp === null || psp === undefined || standard === null || standard === undefined) return '-'
+  return Number(psp) >= pspThreshold.value && Number(standard) >= standardThreshold.value ? '通过' : '不通过'
 }
 
 // ---- 任务 / 分页 ----
