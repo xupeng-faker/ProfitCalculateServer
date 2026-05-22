@@ -25,9 +25,6 @@ public class ProfitCalculationService {
 
     private static final Logger log = LoggerFactory.getLogger(ProfitCalculationService.class);
 
-    /** 汇总表按合同一行聚合，收入确定时间列占位（不按月份拆分汇算结果） */
-    private static final String AGGREGATE_INCOME_MONTH_PLACEHOLDER = "-";
-
     private final OrderDetailDao orderDetailDao;
     private final OrderInfoDao orderInfoDao;
     private final ProductCostDao productCostDao;
@@ -139,10 +136,13 @@ public class ProfitCalculationService {
                         .setScale(4, RoundingMode.HALF_UP);
             }
 
+            // ★ 新增：从该订单所有明细行中提取 incomeMonth，校验格式并取最小月份
+            String incomeMonth = resolveIncomeMonth(orderId, taskId, lines);
+
             SummaryRow s = new SummaryRow();
             s.setTaskId(taskId);
             s.setOrderId(orderId);
-            s.setIncomeMonth(AGGREGATE_INCOME_MONTH_PLACEHOLDER);
+            s.setIncomeMonth(incomeMonth);  // ★ 替换原来的硬编码 "-"
             s.setArea(order.getArea());
             s.setRepresentativeOffice(order.getRepresentativeOffice());
             s.setCountry(order.getCountry());
@@ -168,6 +168,42 @@ public class ProfitCalculationService {
         }
     }
 
+    /**
+     * ★ 新增：从订单的所有明细行中解析收入确定时间。
+     *
+     * 规则：
+     *  1. 收集所有非空的 incomeMonth 值
+     *  2. 必须匹配 ^\d+月$ （纯数字+月），否则抛出异常让任务标记为失败，failReason 里说明原因
+     *  3. 取月份数字最小的那个作为该订单的收入确定时间
+     *  4. 若所有行该字段均为空，返回 null
+     */
+    private static String resolveIncomeMonth(String orderId, String taskId, List<DetailRow> lines) {
+        java.util.regex.Pattern VALID = java.util.regex.Pattern.compile("^\\d+月$");
+        int minMonth = Integer.MAX_VALUE;
+        boolean found = false;
+
+        for (DetailRow d : lines) {
+            String raw = d.getIncomeMonth();
+            if (raw == null || raw.trim().isEmpty()) {
+                continue;
+            }
+            String val = raw.trim();
+            if (!VALID.matcher(val).matches()) {
+                // 格式不对：抛出异常，任务会被标记为失败，failReason 显示具体原因
+                throw new IllegalArgumentException(
+                        "合同号[" + orderId + "] \"预计收入触发时间\" 字段值格式不正确：\"" + val
+                                + "\"，应为\"x月\"（如\"6月\"），请修正后重新上传。");
+            }
+            int month = Integer.parseInt(val.replace("月", ""));
+            if (month < minMonth) {
+                minMonth = month;
+                found = true;
+            }
+        }
+
+        return found ? minMonth + "月" : null;
+    }
+
     private static boolean isHardware(String categoryType) {
         if (categoryType == null) {
             return false;
@@ -184,9 +220,6 @@ public class ProfitCalculationService {
         return t.contains("软件") && !t.contains("硬件");
     }
 
-    /**
-     * 软硬件分类为硬件且硬件类型为「服务器」的行，参与 PSP/标准成本、硬件总收入及服务器提价前后总价汇算。
-     */
     private static boolean isServerHardware(String categoryType, String hardwareType) {
         if (!isHardware(categoryType)) {
             return false;
